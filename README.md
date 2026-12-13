@@ -1,102 +1,106 @@
-# 🧾 Predicting Late Bill Payments
+# 🧾 Previsão de Atraso de Contas (Bill Payment Default Prediction)
 
-Can six months of payment behaviour predict who will miss next month's bill — early enough to remind them differently?
+**[English version](README.en.md)** · Português (Brasil)
 
-I'm **Fabiano Costa**, creator of [LembreiPaguei](https://lembretedecontas.com.br), a bill-reminder app. This project explores the data science behind smarter reminders: instead of notifying everyone the same way, a reminder product could estimate each user's risk of paying late and adapt timing and frequency — gentle for reliable payers, earlier and more persistent for users showing warning signs.
+Seis meses de comportamento de pagamento conseguem prever quem vai atrasar a conta do mês que vem — cedo o bastante para lembrar essa pessoa de um jeito diferente?
 
-> ⚠️ This project uses a public dataset only (UCI, see below). No LembreiPaguei user data was used.
+Sou **Fabiano Costa**, criador do [LembreiPaguei](https://lembretedecontas.com.br), um app de lembrete de contas. Este projeto explora a ciência de dados por trás de lembretes mais inteligentes: em vez de notificar todo mundo igual, um produto de lembretes poderia estimar o risco de atraso de cada usuário e adaptar horário e frequência — suave para quem paga em dia, mais cedo e persistente para quem mostra sinais de alerta.
 
-## 🎯 Business problem
+> ⚠️ Este projeto usa apenas dataset público (UCI, abaixo). Nenhum dado de usuário do LembreiPaguei foi usado.
 
-Late bills generate fees, interest and stress. Reminders help, but they have a trade-off:
+## 🎯 Problema de negócio
 
-- **Remind everyone equally** → notification fatigue; people learn to ignore the app.
-- **Remind too late** → the bill is already overdue.
-- **Predict risk and adapt** → focus attention where it matters.
+Contas atrasadas geram multa, juros e estresse. Lembretes ajudam, mas têm um trade-off:
 
-So the question is: *which behavioural signals predict a missed payment, and how concentrated is the risk?*
+- **Lembrar todo mundo igual** → fadiga de notificação; as pessoas aprendem a ignorar o app.
+- **Lembrar tarde demais** → a conta já venceu.
+- **Prever o risco e adaptar** → focar a atenção onde importa.
+
+A pergunta é: *quais sinais de comportamento preveem um pagamento perdido, e quão concentrado está o risco?*
 
 ## 📊 Dataset
 
-[Default of Credit Card Clients](https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients) — UCI Machine Learning Repository (Yeh & Lien, 2009). 30,000 credit card clients in Taiwan with repayment status, bill amounts and payment amounts from April to September 2005; the target is whether the client defaulted in October 2005 (**22.1%** did). The raw file is not redistributed here — the code downloads it automatically (see [`data/SOURCE.md`](data/SOURCE.md)). Cryptic columns (`PAY_0`, `BILL_AMT1`, ...) are renamed to readable names (`payment_status_sep`, `bill_amount_sep`, ...) and behavioural features are engineered from the six observed months: maximum/mean delay, months delayed, payment ratio (paid ÷ previous bill), credit utilization (bill ÷ limit) and bill trend. Nothing uses October information, so there is no leakage.
+[Default of Credit Card Clients](https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients) — UCI Machine Learning Repository (Yeh & Lien, 2009). 30.000 clientes de cartão de crédito em Taiwan, com status de pagamento, valores de fatura e pagamentos de abril a setembro de 2005; o alvo é se o cliente atrasou em outubro de 2005 (**22,1%** atrasaram). O arquivo bruto não é redistribuído aqui — o código baixa automaticamente (veja [`data/SOURCE.md`](data/SOURCE.md)). Colunas crípticas (`PAY_0`, `BILL_AMT1`, ...) são renomeadas para nomes legíveis (`payment_status_sep`, `bill_amount_sep`, ...) e variáveis de comportamento são criadas a partir dos seis meses observados: atraso máximo/médio, meses em atraso, razão de pagamento (pago ÷ fatura anterior), utilização do limite (fatura ÷ limite) e tendência da fatura. Nada usa informação de outubro, então não há vazamento.
 
-## 🔍 Key findings
+## 🔍 Principais achados
 
-![Default rate by delay status](images/default_by_delay_status.png)
+![Taxa de atraso por status de pagamento](images/default_by_delay_status.png)
 
-- **Recent delay is the loudest signal.** Clients 1 month delayed in September default at **33.9%**, and 2 months delayed at **69.1%** — versus **12.8%** for clients in revolving credit.
-- **Paying only a fraction of the bill is a warning sign.** The lowest payment-ratio quartile (paying under ~5% of the previous bill) defaults at **29.3%**, versus **14.1%** in the top quartile.
-- **High utilization hurts.** When the bill consumes more than ~83% of the credit limit, default reaches **26.5%** (vs 15.8% in the second quartile).
-- **Lower limits default more** (31.8% in the lowest limit quartile vs 14.0% in the highest), partly a proxy for financial slack.
+- **Atraso recente é o sinal mais alto.** Clientes 1 mês atrasados em setembro atrasam de novo a **33,9%**, e 2 meses atrasados a **69,1%** — contra **12,8%** de quem está no rotativo.
+- **Pagar só uma fração da fatura é sinal de alerta.** O quartil mais baixo de razão de pagamento (pagando menos de ~5% da fatura anterior) atrasa a **29,3%**, contra **14,1%** no quartil superior.
+- **Utilização alta machuca.** Quando a fatura consome mais de ~83% do limite, o atraso chega a **26,5%** (vs. 15,8% no segundo quartil).
+- **Limites menores atrasam mais** (31,8% no quartil de limite mais baixo vs. 14,0% no mais alto), em parte um proxy de folga financeira.
 
-![Default rate by bill behaviour](images/default_by_bill_behaviour.png)
+![Taxa de atraso por comportamento de fatura](images/default_by_bill_behaviour.png)
 
-## 🤖 Modeling
+## 🤖 Modelagem
 
-Stratified 80/20 split (6,000 test clients, 1,327 defaults), one-hot encoding for categorical variables, median imputation, scaling for Logistic Regression, and 5-fold cross-validation on the training set.
+Divisão estratificada 80/20 (6.000 clientes de teste, 1.327 atrasos), one-hot encoding para categóricas, imputação pela mediana, padronização para a Regressão Logística e validação cruzada de 5 folds no treino.
 
-| Model | CV ROC-AUC | Test ROC-AUC | PR-AUC | Recall | Precision | F1 |
+| Modelo | ROC-AUC CV | ROC-AUC teste | PR-AUC | Recall | Precisão | F1 |
 |---|---|---|---|---|---|---|
-| Logistic Regression (balanced) | 0.761 ± 0.005 | 0.746 | 0.497 | **0.596** | 0.440 | **0.506** |
-| Random Forest (balanced) | 0.772 ± 0.006 | 0.764 | 0.541 | 0.352 | 0.647 | 0.456 |
-| **HistGradientBoosting** | **0.787 ± 0.007** | **0.780** | **0.557** | 0.366 | **0.666** | 0.473 |
+| Regressão Logística (balanceada) | 0,761 ± 0,005 | 0,746 | 0,497 | **0,596** | 0,440 | **0,506** |
+| Random Forest (balanceado) | 0,772 ± 0,006 | 0,764 | 0,541 | 0,352 | 0,647 | 0,456 |
+| **HistGradientBoosting** | **0,787 ± 0,007** | **0,780** | **0,557** | 0,366 | **0,666** | 0,473 |
 
-![ROC curves](images/roc_curves.png)
+![Curvas ROC](images/roc_curves.png)
 
-HistGradientBoosting ranks risk best. But at the 0.5 threshold, Logistic Regression catches **59.6%** of defaulters — for a reminder product, a false alarm costs one extra notification, while a missed defaulter costs fees and interest, so the operating threshold should favour recall.
+O HistGradientBoosting ranqueia o risco melhor. Mas no limiar 0,5, a Regressão Logística captura **59,6%** dos que atrasam — para um produto de lembretes, um alarme falso custa uma notificação extra, enquanto perder um atrasador custa multa e juros, então o limiar de operação deve favorecer recall.
 
-![Confusion matrix](images/confusion_matrix.png)
+![Matriz de confusão](images/confusion_matrix.png)
 
-### What drives the prediction?
+### O que dirige a previsão?
 
-![Feature importance](images/feature_importance.png)
+![Importância das variáveis](images/feature_importance.png)
 
-Behaviour, not demographics: most recent repayment status, maximum delay, utilization, months delayed and payment ratio dominate. Age, sex and education contribute little — good news for fairness.
+Comportamento, não demografia: status de pagamento mais recente, atraso máximo, utilização, meses em atraso e razão de pagamento dominam. Idade, sexo e escolaridade contribuem pouco — boa notícia para justiça do modelo.
 
-## 🚦 From probabilities to reminder strategy
+## 🚦 Das probabilidades para a estratégia de lembretes
 
-![Risk deciles](images/risk_deciles.png)
+![Decis de risco](images/risk_deciles.png)
 
-The model is well calibrated and risk is concentrated: the **top decile defaults at 69.8%** versus **4.5%** in the bottom decile, and the **top 30% riskiest clients hold 63% of all defaults**. That supports tiered reminders:
+O modelo é bem calibrado e o risco é concentrado: o **decil superior atrasa a 69,8%** contra **4,5%** no decil inferior, e os **30% de clientes de maior risco concentram 63% de todos os atrasos**. Isso sustenta lembretes por faixa:
 
-| Tier | Predicted risk | Reminder strategy |
+| Faixa | Risco previsto | Estratégia de lembrete |
 |---|---|---|
-| Low (deciles 1–5) | < ~13% | Single gentle reminder close to the due date |
-| Medium (deciles 6–7) | ~17–18% | Reminder a few days earlier + confirmation prompt |
-| High (deciles 8–9) | ~29–41% | Earlier, repeated reminders; suggest scheduling/autopay |
-| Critical (decile 10) | ~70% | Immediate nudge, offer to split/reschedule, warn about fees |
+| Baixo (decis 1–5) | < ~13% | Um lembrete suave perto do vencimento |
+| Médio (decis 6–7) | ~17–18% | Lembrete alguns dias antes + pedido de confirmação |
+| Alto (decis 8–9) | ~29–41% | Lembretes mais cedo e repetidos; sugerir agendamento/débito automático |
+| Crítico (decil 10) | ~70% | Alerta imediato, oferecer parcelar/reagendar, avisar sobre multa |
 
-Other product ideas the findings suggest:
+Outras ideias de produto que os achados sugerem:
 
-- **Escalate on first delay:** a client who delayed last month should not wait for the next due date to hear from the app.
-- **Watch partial payments:** paying a small fraction of the bill predicts trouble — suggest a payment plan before it snowballs.
-- **Utilization alerts:** when a bill approaches the user's typical capacity, warn earlier in the month, not on the due date.
+- **Escale no primeiro atraso:** quem atrasou no mês passado não deve esperar o próximo vencimento para ouvir do app.
+- **Observe pagamentos parciais:** pagar uma fração pequena da fatura prevê problema — sugira um plano de pagamento antes de virar bola de neve.
+- **Alertas de utilização:** quando a fatura se aproxima da capacidade típica do usuário, avise mais cedo no mês, não no vencimento.
 
-## ▶️ How to run
+## ▶️ Como executar
 
 ```bash
 git clone https://github.com/Fabiano0306/bill-payment-default-prediction.git
 cd bill-payment-default-prediction
 pip install -r requirements.txt
-python src/train.py          # downloads the dataset, trains, prints metrics, saves charts
+python src/train.py          # baixa o dataset, treina, imprime métricas, salva gráficos
 jupyter notebook notebooks/01_eda_and_modeling.ipynb
 ```
 
-## 📁 Structure
+## 📁 Estrutura
 
 ```
-├── notebooks/01_eda_and_modeling.ipynb   # EDA + modeling, fully executed
-├── src/train.py                          # Reproducible training pipeline
-├── images/                               # Charts used in this README
-├── data/SOURCE.md                        # Dataset credit (raw data not redistributed)
+├── README.md                             # esta página (português)
+├── README.en.md                          # English version
+├── notebooks/01_eda_and_modeling.ipynb   # EDA + modelagem, executado
+├── src/train.py                          # pipeline de treino reproduzível
+├── images/                               # gráficos usados neste README
+├── data/SOURCE.md                        # crédito do dataset (bruto não redistribuído)
 └── requirements.txt
 ```
 
-## ⚖️ Limitations and ethics
+## ⚖️ Limitações e ética
 
-This is Taiwan credit-card data from 2005, not Brazilian bills in 2026 — amounts, products and payment culture differ. The model is a proof of concept for the *approach*; a production version would train on the product's own consented, anonymized payment history. Predictions should trigger **help** (earlier reminders, scheduling, fee warnings), never punishment, exclusion or price discrimination. Behavioural features were deliberately favoured over demographics.
+São dados de cartão de crédito de Taiwan em 2005, não contas brasileiras em 2026 — valores, produtos e cultura de pagamento diferem. O modelo é prova de conceito da *abordagem*; uma versão em produção treinaria no histórico de pagamentos do próprio produto, com consentimento e anonimização. Previsões devem disparar **ajuda** (lembretes mais cedo, agendamento, aviso de multa), nunca punição, exclusão ou discriminação de preço. Variáveis de comportamento foram favorecidas de propósito em vez de demografia.
 
-## 👨‍💻 Author
+## 👨‍💻 Autor
 
-**Fabiano Costa** — aspiring data scientist, postgraduate student in Data Science & AI, creator of [LembreiPaguei](https://lembretedecontas.com.br).
-[LinkedIn](https://www.linkedin.com/in/fabiano-costa-dev) · [GitHub](https://github.com/Fabiano0306)
+**Fabiano Costa** — cientista de dados em formação, pós-graduando em Ciência de Dados & IA, criador do [LembreiPaguei](https://lembretedecontas.com.br).
+[LinkedIn](https://www.linkedin.com/in/fabiano-costa-dev) · [GitHub](https://github.com/Fabiano0306) · [Portfólio](https://fabianocostadev2026.netlify.app)
